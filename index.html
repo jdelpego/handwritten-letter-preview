@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letter Drafter — Handwritten Letter Preview</title>
+<meta name="description" content="See how your handwritten letter will look on real paper before you write it. A visual write-along guide with realistic penmanship, paper stock, ink, and envelope preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Caveat:wght@400..700&family=Cedarville+Cursive&family=Covered+By+Your+Grace&family=Dancing+Script:wght@400..700&family=Homemade+Apple&family=Kalam:wght@300;400;700&family=Patrick+Hand&family=Reenie+Beanie&family=Shadows+Into+Light+Two&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8e2d6; --panel:#faf7f1; --panel-2:#f1ece2; --line:#e0d8c9;
+  --ink-ui:#2c2822; --muted:#8b8272; --accent:#a9713f; --accent-soft:#e9d8c4;
+  --desk-1:#3a3530; --desk-2:#26221e; --shadow:rgba(40,30,20,.35);
+  --radius:12px; --radius-sm:8px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink-ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+.hidden{display:none !important}
+
+/* ---------- App shell ---------- */
+#app{display:flex;flex-direction:column;height:100dvh}
+header{
+  display:flex;align-items:center;gap:14px;height:56px;flex:0 0 auto;
+  padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line);z-index:20;
+}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:.2px}
+.brand .nib{width:26px;height:26px;color:var(--accent)}
+.brand small{font-weight:500;color:var(--muted);font-size:12px}
+.spacer{flex:1}
+
+/* Segmented control */
+.seg{display:inline-flex;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{padding:6px 16px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted);transition:.18s}
+.seg button.on{background:#fff;color:var(--ink-ui);box-shadow:0 1px 3px var(--shadow)}
+
+.tbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:var(--radius-sm);
+  background:var(--panel-2);border:1px solid var(--line);font-size:13px;font-weight:600;transition:.15s}
+.tbtn:hover{background:#fff;transform:translateY(-1px);box-shadow:0 2px 8px var(--shadow)}
+.tbtn.primary{background:var(--accent);color:#fff;border-color:transparent}
+.tbtn.primary:hover{background:#96622f}
+.tbtn svg{width:16px;height:16px}
+.icon-btn{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--panel-2)}
+.icon-btn:hover{background:#fff}
+.icon-btn svg{width:18px;height:18px}
+
+/* ---------- Main ---------- */
+main{flex:1;display:flex;min-height:0}
+
+/* Editor */
+#editor{flex:0 0 340px;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0;transition:margin-left .25s}
+#editor.collapsed{margin-left:-340px}
+.editor-head{padding:16px 18px 8px;display:flex;align-items:center;justify-content:space-between}
+.editor-head h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+#letterEditor{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 18px 14px}
+#scriptBox{flex:1;width:100%;resize:none;border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px;background:#fff;line-height:1.6;font-size:15px;color:#33302b;min-height:120px;outline:none}
+#scriptBox:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.counts{display:flex;gap:14px;padding:8px 2px 0;font-size:12px;color:var(--muted)}
+.counts .warn{color:#c0553b;font-weight:600}
+#envEditor{flex:1;display:flex;flex-direction:column;gap:14px;padding:4px 18px 14px;overflow:auto}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.field textarea{width:100%;border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;
+  background:#fff;resize:vertical;line-height:1.5;font-size:14px;outline:none}
+.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* Stage */
+#stage{flex:1;position:relative;display:flex;flex-direction:column;min-width:0;
+  background:radial-gradient(120% 100% at 50% 0%,var(--desk-1),var(--desk-2))}
+#ruler{height:22px;flex:0 0 auto;position:relative;margin:8px 12px 0;color:rgba(255,255,255,.5)}
+#sheet-wrap-outer{flex:1;overflow:auto;display:flex;justify-content:center;padding:22px 20px 30px}
+#sheet-wrap{position:relative}
+.sheet-scaler{transform-origin:top left;display:flex;flex-direction:column;gap:26px;align-items:center}
+
+/* Paper */
+.paper{position:relative;background:var(--paper-col,#fdfdfb);
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.55),0 4px 10px rgba(0,0,0,.25);
+  overflow:hidden;isolation:isolate;transition:background .3s;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+.layer{position:absolute;inset:0;pointer-events:none}
+.layer-texture{opacity:var(--tex-op,.5);mix-blend-mode:multiply;background-repeat:repeat}
+.layer-tint{background:var(--tint,transparent);mix-blend-mode:multiply}
+.layer-guides{background-repeat:repeat}
+.layer-vignette{box-shadow:inset 0 0 40px 6px rgba(90,70,40,.10)}
+.layer-ink{color:var(--ink-col,#1c1c1c);font-family:var(--hand,'Caveat',cursive);
+  font-size:var(--fs,26px);line-height:var(--lh,44px);font-weight:var(--pw,500);
+  padding:var(--padt,64px) var(--padx,64px);white-space:normal;overflow:hidden;
+  transform:skewX(var(--slant,0deg));transform-origin:left top;
+  -webkit-user-select:none;user-select:none}
+.layer-ink.filtered{filter:url(#inkRough)}
+.layer-ink.multiply{mix-blend-mode:multiply}
+.layer-ink .word,.layer-ink .g{display:inline-block;vertical-align:baseline;
+  transform:translate(var(--x,0),var(--y,0)) rotate(var(--r,0)) scale(var(--s,1));opacity:var(--a,1)}
+.corner-curl{position:absolute;right:0;bottom:0;width:46px;height:46px;pointer-events:none;
+  background:linear-gradient(135deg,transparent 46%,rgba(0,0,0,.10) 55%,rgba(255,255,255,.35) 62%,transparent 66%);
+  border-bottom-right-radius:2px}
+
+/* Envelope extras */
+.env-block{position:absolute;pointer-events:none}
+.env-outline{outline:1.5px dashed rgba(120,110,90,.45);outline-offset:6px;border-radius:3px}
+.stamp{position:absolute;top:6%;right:6%;width:15%;aspect-ratio:4/5;background:#fff;
+  border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;
+  font-size:2.4vw;
+  -webkit-mask:radial-gradient(circle 3px at 3px 3px,transparent 0 3px,#000 3.5px) -3px -3px/12px 12px;
+  mask:radial-gradient(circle 3px at 3px 3px,transparent 0 3px,#000 3.5px) -3px -3px/12px 12px}
+.stamp .stamp-inner{width:78%;height:78%;border:1.5px solid rgba(160,120,70,.5);border-radius:2px;
+  display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#fbf5ea,#f3e7d2)}
+.postmark{position:absolute;top:2%;right:22%;width:16%;aspect-ratio:1;border:2px solid rgba(70,60,50,.4);
+  border-radius:50%;transform:rotate(-12deg);opacity:.55;display:flex;align-items:center;justify-content:center}
+.postmark span{font-size:.9vw;color:rgba(70,60,50,.7);text-align:center;line-height:1.1;font-weight:600}
+
+/* Stage UI */
+.stage-ui{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;
+  align-items:flex-end;padding:12px 16px;pointer-events:none}
+.stage-ui>*{pointer-events:auto}
+.badge{background:rgba(20,16,12,.6);color:#fff;font-size:12px;font-weight:600;padding:6px 11px;
+  border-radius:999px;backdrop-filter:blur(6px)}
+.zoombar{display:flex;gap:6px;background:rgba(20,16,12,.6);border-radius:999px;padding:4px;backdrop-filter:blur(6px)}
+.zoombar button{width:30px;height:30px;color:#fff;border-radius:50%;font-size:16px;display:flex;align-items:center;justify-content:center}
+.zoombar button:hover{background:rgba(255,255,255,.15)}
+.zoombar .zval{color:#fff;font-size:12px;min-width:44px;display:flex;align-items:center;justify-content:center}
+.thumbs{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.thumbs .thumb{width:44px;background:rgba(255,255,255,.9);border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.4);
+  cursor:pointer;border:2px solid transparent;overflow:hidden}
+.thumbs .thumb.on{border-color:#fff}
+.thumbs .thumb .mini-fill{background:repeating-linear-gradient(180deg,transparent 0 4px,rgba(120,110,95,.4) 4px 5px)}
+
+/* Settings */
+#settings{flex:0 0 312px;background:var(--panel);border-left:1px solid var(--line);
+  overflow-y:auto;transition:margin-right .25s}
+#settings.collapsed{margin-right:-312px}
+.sec{border-bottom:1px solid var(--line);padding:16px 18px}
+.sec h3{margin:0 0 13px;font-size:12px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted)}
+.ctl{margin-bottom:14px}
+.ctl:last-child{margin-bottom:0}
+.ctl>label{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:7px}
+.ctl>label .val{color:var(--accent);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);
+  font-size:12.5px;font-weight:600;color:var(--ink-ui);transition:.15s}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:var(--accent);color:#fff;border-color:transparent}
+.chip.wide{flex:1;text-align:center}
+.swatches{display:flex;gap:8px}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line),0 1px 3px var(--shadow);
+  position:relative;transition:.15s}
+.sw:hover{transform:scale(1.08)}
+.sw.on{box-shadow:0 0 0 2px var(--accent),0 1px 4px var(--shadow)}
+.sw.on::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
+input[type=range]{width:100%;accent-color:var(--accent);height:22px}
+.fonts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.fontcard{border:1px solid var(--line);border-radius:var(--radius-sm);padding:9px 10px;background:#fff;
+  text-align:left;transition:.15s;overflow:hidden}
+.fontcard:hover{border-color:var(--accent)}
+.fontcard.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.fontcard .fc-name{font-size:10.5px;color:var(--muted);font-weight:600;font-family:-apple-system,sans-serif;margin-bottom:2px;
+  display:flex;justify-content:space-between}
+.fontcard .fc-prev{font-size:19px;line-height:1.25;color:#33302b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fontgroup{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:10px 0 5px;font-weight:700}
+.fontgroup:first-child{margin-top:0}
+.toggle{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;padding:3px 0}
+.switch{position:relative;width:40px;height:23px;border-radius:999px;background:var(--line);transition:.2s;flex:0 0 auto}
+.switch.on{background:var(--accent)}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.switch.on::after{transform:translateX(17px)}
+.adv-head{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:12px;
+  text-transform:uppercase;letter-spacing:.9px;color:var(--muted);font-weight:700}
+.adv-head .chev{transition:.2s}
+.adv-head.open .chev{transform:rotate(90deg)}
+.note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:6px}
+
+/* Popover / toast */
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:#2c2822;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;
+  transition:.25s;z-index:50;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.pop{position:absolute;z-index:40;background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:0 12px 34px var(--shadow);padding:14px 16px;width:280px;font-size:12.5px;line-height:1.55;color:var(--ink-ui)}
+.pop h4{margin:0 0 6px;font-size:13px}
+.pop ol{margin:6px 0 0;padding-left:18px}
+.pop li{margin-bottom:3px}
+
+.mobile-bar{display:none}
+
+/* ---------- Print ---------- */
+@media print{
+  #printStyle{}
+  header,#editor,#settings,#ruler,.stage-ui,.thumbs,#toast,.pop,.mobile-bar{display:none !important}
+  html,body,#app,main,#stage,#sheet-wrap-outer,#sheet-wrap{margin:0 !important;padding:0 !important;
+    background:#fff !important;width:auto !important;height:auto !important;overflow:visible !important;display:block !important}
+  .sheet-scaler{transform:none !important;gap:0 !important;display:block !important}
+  .paper{box-shadow:none !important;margin:0 auto !important;page-break-after:always;break-after:page}
+  .paper:last-child{page-break-after:auto}
+  .corner-curl,.layer-vignette{display:none !important}
+}
+
+/* ---------- Responsive ---------- */
+@media(max-width:860px){
+  main{flex-direction:column}
+  #editor{flex:0 0 auto;order:2;border-right:none;border-top:1px solid var(--line);max-height:40vh}
+  #editor.collapsed{margin-left:0;display:none}
+  #stage{order:1;flex:1}
+  #settings{position:fixed;bottom:0;left:0;right:0;top:auto;flex:none;max-height:70vh;order:3;
+    border-left:none;border-top:1px solid var(--line);border-radius:16px 16px 0 0;z-index:30;transform:translateY(100%);
+    transition:transform .25s;margin:0 !important}
+  #settings.open-sheet{transform:translateY(0)}
+  .mobile-bar{display:flex;order:2;gap:8px;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line)}
+  .mobile-bar .tbtn{flex:1;justify-content:center}
+  .brand small{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- SVG filter defs -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="inkRough" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="4" result="n"/>
+      <feDisplacementMap id="inkDisp" in="SourceGraphic" in2="n" scale="1.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur id="inkBlur" in="d" stdDeviation="0"/>
+    </filter>
+  </defs>
+</svg>
+
+<div id="app">
+  <header>
+    <div class="brand">
+      <svg class="nib" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 21l4-1 11-11a2.5 2.5 0 0 0-3.5-3.5L3.5 16.5 3 21z"/><path d="M13.5 6.5l3.5 3.5"/><path d="M7 20l-3-3"/>
+      </svg>
+      <span>Letter Drafter <small>handwritten letter preview</small></span>
+    </div>
+    <div class="spacer"></div>
+    <div class="seg" id="modeSeg">
+      <button data-mode="letter" class="on">Letter</button>
+      <button data-mode="envelope">Envelope</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="shuffleBtn" title="Shuffle the hand (R)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+    </button>
+    <div style="position:relative">
+      <button class="tbtn primary" id="printBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print
+      </button>
+      <div class="pop hidden" id="printPop" style="right:0;top:46px">
+        <h4>Print at true size</h4>
+        <div>For an exact 1:1 guide sheet:</div>
+        <ol><li>Set scale to <b>100% / “Actual size”</b></li><li>Turn off <b>“Fit to page”</b></li><li>Set margins to <b>None</b></li></ol>
+        <div class="note">Tip: “Save as PDF” in the print dialog gives the most reliable true-size file. Turn on the ruler and hold a real ruler to a test print to confirm.</div>
+      </div>
+    </div>
+    <button class="tbtn" id="pngBtn">PNG</button>
+    <button class="tbtn" id="pdfBtn">PDF</button>
+    <button class="tbtn" id="shareBtn">Share</button>
+  </header>
+
+  <main>
+    <!-- Editor -->
+    <aside id="editor">
+      <div class="editor-head">
+        <h2 id="editorTitle">Write your letter</h2>
+      </div>
+      <div id="letterEditor">
+        <textarea id="scriptBox" placeholder="Dear friend,&#10;&#10;Start typing your letter…" spellcheck="true"></textarea>
+        <div class="counts">
+          <span id="wordCount">0 words</span>
+          <span id="lineCount">0 lines</span>
+          <span id="overflowMsg" class="warn hidden">Overflowing — added a page</span>
+        </div>
+      </div>
+      <div id="envEditor" class="hidden">
+        <div class="field"><label>Return address (top-left)</label><textarea id="returnBox" rows="3" placeholder="Your Name&#10;123 Main St&#10;City, ST 00000"></textarea></div>
+        <div class="field"><label>Recipient (centered)</label><textarea id="recipBox" rows="4" placeholder="Their Name&#10;456 Oak Ave&#10;City, ST 00000"></textarea></div>
+        <div class="field"><label>Stamp motif</label>
+          <div class="chips" id="stampChips">
+            <button class="chip" data-stamp="♥">♥</button>
+            <button class="chip" data-stamp="✿">✿</button>
+            <button class="chip" data-stamp="★">★</button>
+            <button class="chip" data-stamp="✦">✦</button>
+            <button class="chip" data-stamp="✉">✉</button>
+          </div>
+        </div>
+        <div class="toggle"><span>Address guide lines</span><div class="switch" id="envGuideSwitch"></div></div>
+      </div>
+    </aside>
+
+    <!-- Stage -->
+    <section id="stage">
+      <div id="ruler" class="hidden"></div>
+      <div id="sheet-wrap-outer">
+        <div id="sheet-wrap"><div class="sheet-scaler" id="scaler"></div></div>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="stage-ui">
+        <span class="badge" id="badge">5 × 7 in</span>
+        <div class="zoombar">
+          <button id="zoomOut">−</button>
+          <span class="zval" id="zval">Fit</span>
+          <button id="zoomIn">+</button>
+          <button id="zoomReset" title="Fit to view" style="font-size:12px;width:auto;padding:0 8px">Fit</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mobile settings toggle -->
+    <div class="mobile-bar">
+      <button class="tbtn" id="mEditor">Editor</button>
+      <button class="tbtn primary" id="mSettings">Paper &amp; Pen</button>
+    </div>
+
+    <!-- Settings -->
+    <aside id="settings">
+      <div class="sec">
+        <h3>Paper</h3>
+        <div class="ctl">
+          <label>Size</label>
+          <div class="chips" id="sizeChips"></div>
+        </div>
+        <div class="ctl" id="customSizeCtl" style="display:none">
+          <label>Custom (inches) <span class="val" id="customVal"></span></label>
+          <div style="display:flex;gap:8px">
+            <input type="number" id="customW" step="0.25" min="2" max="17" value="5" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff">
+            <input type="number" id="customH" step="0.25" min="2" max="17" value="7" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff">
+          </div>
+        </div>
+        <div class="ctl">
+          <label>Orientation</label>
+          <div class="chips" id="orientChips">
+            <button class="chip wide" data-orient="portrait">Portrait</button>
+            <button class="chip wide" data-orient="landscape">Landscape</button>
+          </div>
+        </div>
+        <div class="ctl">
+          <label>Color</label>
+          <div class="swatches" id="paperSw"></div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>Ink</h3>
+        <div class="ctl"><label>Color</label><div class="swatches" id="inkSw"></div></div>
+        <div class="ctl"><label>Pen type</label><div class="chips" id="inkTypeChips"></div></div>
+        <div class="ctl"><label>Pen weight</label>
+          <div class="chips" id="penWeightChips">
+            <button class="chip wide" data-weight="fine">Fine</button>
+            <button class="chip wide" data-weight="medium">Medium</button>
+            <button class="chip wide" data-weight="broad">Broad</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>Hand</h3>
+        <div class="ctl"><div id="fontPicker"></div></div>
+        <div class="ctl"><label>Neatness <span class="val" id="neatVal">Balanced</span></label><input type="range" id="neatRange" min="0" max="100" value="45"></div>
+        <div class="ctl"><label>Writing size <span class="val" id="sizeVal">1.0×</span></label><input type="range" id="sizeRange" min="60" max="180" value="100"></div>
+        <div class="ctl"><label>Line spacing <span class="val" id="lhVal">1.0×</span></label><input type="range" id="lhRange" min="70" max="200" value="100"></div>
+        <div class="ctl"><label>Slant <span class="val" id="slantVal">0°</span></label><input type="range" id="slantRange" min="-6" max="6" value="0"></div>
+      </div>
+
+      <div class="sec">
+        <h3>Guides</h3>
+        <div class="ctl"><label>Style</label>
+          <div class="chips" id="guideChips">
+            <button class="chip" data-guide="lines">Ruled</button>
+            <button class="chip" data-guide="dots">Dots</button>
+            <button class="chip" data-guide="grid">Grid</button>
+            <button class="chip" data-guide="off">Off</button>
+          </div>
+        </div>
+        <div class="toggle"><span>Red margin rule</span><div class="switch" id="marginSwitch"></div></div>
+        <div class="toggle"><span>Include guides in export</span><div class="switch" id="exportGuideSwitch"></div></div>
+        <div class="ctl" style="margin-top:12px"><label>Margins</label>
+          <div class="chips" id="marginChips">
+            <button class="chip wide" data-margin="roomy">Roomy</button>
+            <button class="chip wide" data-margin="tight">Tight</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="adv-head" id="advHead">
+          <span>Advanced</span>
+          <svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div id="advBody" class="hidden" style="margin-top:12px">
+          <div class="toggle"><span>Ink edge texture</span><div class="switch" id="texSwitch"></div></div>
+          <div class="toggle"><span>Calibration ruler</span><div class="switch" id="rulerSwitch"></div></div>
+          <div class="toggle" style="margin-top:6px"><button class="chip wide" id="resetBtn" style="width:100%">Reset all settings</button></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+const PX = 96; // CSS px per inch
+
+/* ---------------- Data models ---------------- */
+const SIZES = {
+  a7:     {name:'A7 Card',      w:5,    h:7,    o:'portrait'},
+  letter: {name:'US Letter',    w:8.5,  h:11,   o:'portrait'},
+  pc4x6:  {name:'4×6 Postcard', w:6,    h:4,    o:'landscape', bare:true},
+  pc6x9:  {name:'6×9 Postcard', w:9,    h:6,    o:'landscape', bare:true},
+  note:   {name:'Note Card',    w:4.25, h:5.5,  o:'portrait'},
+  custom: {name:'Custom',       w:5,    h:7,    o:'portrait'},
+};
+const ENVELOPES = { // front-of-mail geometry when the piece needs an envelope
+  a7:     {w:7.25, h:5.25, name:'A7 Envelope'},
+  letter: {w:9.5,  h:4.125,name:'#10 Envelope'},
+  note:   {w:5.75, h:4.375,name:'A2 Envelope'},
+  custom: {w:6.5,  h:4.75, name:'Envelope'},
+};
+const PAPERS = {
+  white: {name:'White', col:'#fdfdfb', tint:'transparent',            tex:0.45, dark:false},
+  ivory: {name:'Ivory', col:'#f7efd8', tint:'rgba(226,196,120,.10)',  tex:0.5,  dark:false},
+  kraft: {name:'Kraft', col:'#c7a675', tint:'rgba(120,80,35,.18)',    tex:0.85, dark:true},
+};
+const INKS = {
+  black:     {name:'Black',      col:'#1b1b1b', sw:'#1b1b1b', light:false},
+  blue:      {name:'Blue',       col:'#20439a', sw:'#20439a', light:false},
+  blueblack: {name:'Blue-black', col:'#1f2c4c', sw:'#1f2c4c', light:false},
+  white:     {name:'White',      col:'#f6f5f1', sw:'#f6f5f1', light:true},
+};
+const INK_TYPES = {
+  ballpoint:{name:'Ballpoint', aRange:0.10, disp:1.0, blur:0,   op:1},
+  gel:      {name:'Gel',       aRange:0.05, disp:0.7, blur:0,   op:1},
+  fountain: {name:'Fountain',  aRange:0.17, disp:2.0, blur:0.3, op:1},
+  pencil:   {name:'Pencil',    aRange:0.30, disp:1.3, blur:0.25,op:0.82},
+};
+const FONTS = {
+  caveat:   {name:'Everyday',   css:"'Caveat'",              group:'Casual', joined:false, sz:1.28, lh:0.82, base:0.78},
+  kalam:    {name:'Ballpoint',  css:"'Kalam'",               group:'Casual', joined:false, sz:1.0,  lh:0.82, base:0.76},
+  covered:  {name:'Casual',     css:"'Covered By Your Grace'",group:'Casual', joined:false, sz:1.12, lh:0.82, base:0.74},
+  reenie:   {name:'Quick Jot',  css:"'Reenie Beanie'",       group:'Casual', joined:false, sz:1.32, lh:0.78, base:0.72},
+  patrick:  {name:'Tidy Print', css:"'Patrick Hand'",        group:'Neat',   joined:false, sz:1.02, lh:0.82, base:0.76},
+  shadows:  {name:'Neat Notes', css:"'Shadows Into Light Two'",group:'Neat', joined:false, sz:1.02, lh:0.82, base:0.76},
+  architect:{name:'Drafting',   css:"'Architects Daughter'", group:'Neat',   joined:false, sz:0.92, lh:0.84, base:0.76},
+  homemade: {name:'Classic',    css:"'Homemade Apple'",      group:'Cursive',joined:true,  sz:0.86, lh:0.9,  base:0.74},
+  dancing:  {name:'Elegant',    css:"'Dancing Script'",      group:'Cursive',joined:true,  sz:1.14, lh:0.82, base:0.76},
+  cedarville:{name:'Soft',      css:"'Cedarville Cursive'",  group:'Cursive',joined:true,  sz:1.0,  lh:0.86, base:0.74},
+};
+const WEIGHTS = {fine:400, medium:500, broad:700};
+
+const DEFAULT = {
+  mode:'letter',
+  text:"Dear Friend,\n\nA few honest words, by hand, on good paper. Type yours on the left to see them appear.\n\nWarmly, Your Name",
+  returnAddr:"Your Name\n123 Main Street\nAnytown, ST 00000",
+  recipient:"Jane Doe\n456 Oak Avenue\nSpringfield, ST 00000",
+  stamp:'♥',
+  envGuides:false,
+  size:'a7', customW:5, customH:7, orient:'portrait',
+  paper:'ivory', ink:'blueblack', font:'caveat',
+  inkType:'ballpoint', penWeight:'medium',
+  letterSize:1.0, lineHeight:1.0, slant:0, neatness:0.45,
+  guides:'lines', marginRule:false, guidesInExport:true, margins:'roomy',
+  inkTexture:true, ruler:false,
+  seed:8123, zoom:1,
+};
+let state = load();
+
+/* ---------------- PRNG ---------------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function glyphRNG(i,code){let h=(state.seed>>>0)^Math.imul(i+1,2654435761)^Math.imul(code+1,40503);return mulberry32(h>>>0);}
+
+/* ---------------- Persistence ---------------- */
+function load(){
+  try{
+    const h=location.hash;
+    if(h && h.length>3){const s=JSON.parse(decodeURIComponent(escape(atob(h.replace(/^#s?=?/,'')))));return {...DEFAULT,...s};}
+  }catch(e){}
+  try{const s=localStorage.getItem('letterdrafter');if(s)return {...DEFAULT,...JSON.parse(s)};}catch(e){}
+  return {...DEFAULT};
+}
+function save(){try{localStorage.setItem('letterdrafter',JSON.stringify(state));}catch(e){}}
+
+/* ---------------- Geometry ---------------- */
+function paperGeo(){
+  let base = state.size==='custom' ? {w:+state.customW||5,h:+state.customH||7} : {w:SIZES[state.size].w,h:SIZES[state.size].h};
+  let {w,h}=base;
+  // normalize to portrait then apply orientation
+  let port = Math.min(w,h), land = Math.max(w,h);
+  if(state.orient==='landscape'){w=land;h=port;} else {w=port;h=land;}
+  return {w,h};
+}
+function envGeo(){
+  const key = ENVELOPES[state.size] ? state.size : 'custom';
+  const e = ENVELOPES[key];
+  return {w:e.w,h:e.h,name:e.name};
+}
+function isBare(){return SIZES[state.size] && SIZES[state.size].bare;}
+
+/* ---------------- Ink rendering ---------------- */
+function inkVars(rng, amp, aRange, isWord, wordIdx){
+  const rot=(rng()*2-1)*1.7*amp;
+  const dx=(rng()*2-1)*0.9*amp;
+  let dy=(rng()*2-1)*1.1*amp;
+  const sc=1+(rng()*2-1)*0.03*amp;
+  const a=1-rng()*aRange;
+  return {rot,dx,dy,sc,a};
+}
+function setVars(el,v,extraY){
+  el.style.setProperty('--r',v.rot.toFixed(2)+'deg');
+  el.style.setProperty('--x',v.dx.toFixed(2)+'px');
+  el.style.setProperty('--y',(v.dy+(extraY||0)).toFixed(2)+'px');
+  el.style.setProperty('--s',v.sc.toFixed(3));
+  el.style.setProperty('--a',v.a.toFixed(2));
+}
+function renderInk(container, text){
+  container.textContent='';
+  const font=FONTS[state.font];
+  const joined=font.joined;
+  const amp=0.35+state.neatness*1.15;
+  const aRange=INK_TYPES[state.inkType].aRange;
+  const lines=text.split('\n');
+  let wordIdx=0, glyphIdx=0;
+  const frag=document.createDocumentFragment();
+  lines.forEach((line,li)=>{
+    if(li>0) frag.appendChild(document.createElement('br'));
+    const toks=line.split(/(\s+)/);
+    toks.forEach(tok=>{
+      if(tok==='') return;
+      if(/^\s+$/.test(tok)){frag.appendChild(document.createTextNode(tok));return;}
+      const w=document.createElement('span'); w.className='word';
+      const baseY=Math.sin(wordIdx*0.55)*1.1*amp; // gentle line drift
+      if(joined){
+        w.textContent=tok;
+        setVars(w, inkVars(glyphRNG(wordIdx,tok.charCodeAt(0)),amp,aRange), baseY);
+      }else{
+        // word carries baseline drift only; glyphs carry jitter
+        w.style.setProperty('--y',baseY.toFixed(2)+'px');
+        for(const ch of tok){
+          const g=document.createElement('span'); g.className='g'; g.textContent=ch;
+          setVars(g, inkVars(glyphRNG(glyphIdx,ch.charCodeAt(0)),amp,aRange),0);
+          glyphIdx++;
+          w.appendChild(g);
+        }
+      }
+      frag.appendChild(w);
+      wordIdx++;
+    });
+  });
+  container.appendChild(frag);
+}
+
+/* ---------------- Guides ---------------- */
+function guideStyle(lh, padt, padx){
+  const g=state.guides;
+  if(g==='off'){return {backgroundImage:'none'};}
+  const off = padt + lh*FONTS[state.font].base; // sit under the baseline
+  const c='rgba(38,48,66,.16)';
+  let img=[], size=[], pos=[];
+  if(g==='lines'){
+    img.push(`repeating-linear-gradient(180deg, transparent 0, transparent ${lh-1.2}px, ${c} ${lh-1.2}px, ${c} ${lh}px)`);
+    size.push('100% 100%'); pos.push(`0 ${off}px`);
+  } else if(g==='grid'){
+    img.push(`repeating-linear-gradient(180deg, transparent 0, transparent ${lh-1.2}px, ${c} ${lh-1.2}px, ${c} ${lh}px)`);
+    size.push(`100% 100%`); pos.push(`0 ${off}px`);
+    img.push(`repeating-linear-gradient(90deg, transparent 0, transparent ${lh-1.2}px, ${c} ${lh-1.2}px, ${c} ${lh}px)`);
+    size.push(`100% 100%`); pos.push(`${padx}px 0`);
+  } else if(g==='dots'){
+    img.push(`radial-gradient(circle, ${c} 1.1px, transparent 1.6px)`);
+    size.push(`${lh}px ${lh}px`); pos.push(`${padx}px ${off}px`);
+  }
+  if(state.marginRule && g!=='off' && g!=='dots'){
+    img.unshift(`linear-gradient(90deg, transparent ${padx-1}px, rgba(196,64,52,.35) ${padx-1}px, rgba(196,64,52,.35) ${padx}px, transparent ${padx}px)`);
+    size.unshift('100% 100%'); pos.unshift('0 0');
+  }
+  return {backgroundImage:img.join(','), backgroundSize:size.join(','), backgroundPosition:pos.join(',')};
+}
+
+/* ---------------- Metrics ---------------- */
+function metrics(){
+  const font=FONTS[state.font];
+  const fs = 26 * state.letterSize * font.sz;
+  const lh = fs * 1.5 * state.lineHeight * font.lh + fs*0.35;
+  const padt = (state.margins==='roomy'?0.7:0.45)*PX;
+  const padx = (state.margins==='roomy'?0.72:0.46)*PX;
+  return {fs, lh, padt, padx, font};
+}
+
+/* ---------------- Build a paper page ---------------- */
+function buildPage(w,h){
+  const m=metrics();
+  const p=PAPERS[state.paper];
+  const ink=INKS[state.ink];
+  const page=document.createElement('div');
+  page.className='paper';
+  page.style.width=w+'in'; page.style.height=h+'in';
+  page.style.setProperty('--paper-col',p.col);
+  page.style.setProperty('--tint',p.tint);
+  page.style.setProperty('--tex-op',p.tex);
+  page.style.setProperty('--ink-col',ink.col);
+  page.style.setProperty('--hand',m.font.css);
+  page.style.setProperty('--fs',m.fs+'px');
+  page.style.setProperty('--lh',m.lh+'px');
+  page.style.setProperty('--pw',WEIGHTS[state.penWeight]);
+  page.style.setProperty('--padt',m.padt+'px');
+  page.style.setProperty('--padx',m.padx+'px');
+  page.style.setProperty('--slant',state.slant+'deg');
+  // texture layer
+  const freq = p.dark?0.65:0.8;
+  const tex=document.createElement('div'); tex.className='layer layer-texture';
+  tex.style.backgroundImage=`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E")`;
+  page.appendChild(tex);
+  const tint=document.createElement('div'); tint.className='layer layer-tint'; page.appendChild(tint);
+  // guides
+  const guides=document.createElement('div'); guides.className='layer layer-guides';
+  const gs=guideStyle(m.lh,m.padt,m.padx);
+  guides.style.backgroundImage=gs.backgroundImage;
+  if(gs.backgroundSize)guides.style.backgroundSize=gs.backgroundSize;
+  if(gs.backgroundPosition)guides.style.backgroundPosition=gs.backgroundPosition;
+  page.appendChild(guides);
+  page.__guides=guides;
+  // ink
+  const inkLayer=document.createElement('div');
+  inkLayer.className='layer layer-ink'+(ink.light?'':' multiply')+(state.inkTexture?' filtered':'');
+  if(state.inkType==='pencil')inkLayer.style.opacity=INK_TYPES.pencil.op;
+  page.appendChild(inkLayer);
+  page.__ink=inkLayer;
+  // vignette + curl
+  const vig=document.createElement('div'); vig.className='layer layer-vignette'; page.appendChild(vig);
+  const curl=document.createElement('div'); curl.className='corner-curl'; page.appendChild(curl);
+  return page;
+}
+
+/* ---------------- Render: Letter ---------------- */
+function renderLetter(){
+  const {w,h}=paperGeo();
+  const scaler=document.getElementById('scaler');
+  scaler.innerHTML='';
+  const page=buildPage(w,h);
+  scaler.appendChild(page);
+  renderInk(page.__ink, state.text || ' ');
+  paginate(scaler,w,h);
+  document.getElementById('editorTitle').textContent='Write your letter';
+}
+
+function paginate(scaler,w,h){
+  let pages=[scaler.firstChild];
+  let guard=0;
+  while(guard++<8){
+    const page=pages[pages.length-1];
+    const ink=page.__ink;
+    // does content overflow the content box?
+    if(ink.scrollHeight <= ink.clientHeight+2) break;
+    const limit = ink.clientHeight; // border-box height; content bottom ~ clientHeight - padBottom
+    const m=metrics();
+    const cutY = ink.clientHeight - m.padt - m.lh*0.5;
+    const kids=[...ink.childNodes];
+    let cut=null;
+    for(const node of kids){
+      if(node.nodeType!==1) continue;
+      if(node.offsetTop >= cutY){cut=node;break;}
+    }
+    if(!cut) break;
+    // new page, move cut..end
+    const np=buildPage(w,h);
+    np.__ink.textContent='';
+    scaler.appendChild(np);
+    let moving=false;
+    for(const node of kids){
+      if(node===cut)moving=true;
+      if(moving)np.__ink.appendChild(node);
+    }
+    pages.push(np);
+  }
+  const overflow = pages.length>1;
+  document.getElementById('overflowMsg').classList.toggle('hidden',!overflow);
+  updateThumbs(pages);
+}
+
+function updateThumbs(pages){
+  const t=document.getElementById('thumbs');
+  if(!pages || pages.length<2){t.innerHTML='';return;}
+  const {w,h}=paperGeo();
+  t.innerHTML='';
+  pages.forEach((p,i)=>{
+    const el=document.createElement('div'); el.className='thumb'+(i===0?' on':'');
+    el.style.aspectRatio=w+'/'+h;
+    const fill=document.createElement('div'); fill.className='mini-fill'; fill.style.height='100%'; fill.style.width='100%';
+    el.appendChild(fill);
+    el.onclick=()=>{p.scrollIntoView({behavior:'smooth',block:'center'});
+      [...t.children].forEach(c=>c.classList.remove('on')); el.classList.add('on');};
+    t.appendChild(el);
+  });
+}
+
+/* ---------------- Render: Envelope ---------------- */
+function renderEnvelope(){
+  const scaler=document.getElementById('scaler');
+  scaler.innerHTML='';
+  document.getElementById('thumbs').innerHTML='';
+  document.getElementById('overflowMsg').classList.add('hidden');
+  document.getElementById('editorTitle').textContent='Address the envelope';
+  let g = isBare() ? paperGeo() : envGeo();
+  const page=buildPage(g.w,g.h);
+  // envelope: hide ruled guides unless address guides on
+  page.__guides.style.backgroundImage= state.envGuides ?
+    `repeating-linear-gradient(180deg,transparent 0,transparent ${metrics().lh-1.2}px,rgba(38,48,66,.14) ${metrics().lh-1.2}px,rgba(38,48,66,.14) ${metrics().lh}px)` : 'none';
+  page.__guides.style.backgroundPosition=`0 ${g.h*PX*0.5}px`;
+  page.__ink.remove(); // envelope uses positioned blocks instead of single ink flow
+  scaler.appendChild(page);
+
+  const inkCol=INKS[state.ink].col, light=INKS[state.ink].light;
+  const mkBlock=(text,opts)=>{
+    const b=document.createElement('div'); b.className='env-block'+(opts.outline?' env-outline':'');
+    Object.assign(b.style,opts.pos);
+    b.style.color=inkCol; b.style.fontFamily=metrics().font.css;
+    b.style.fontSize=(opts.fs)+'px'; b.style.lineHeight=(opts.fs*1.5)+'px';
+    b.style.fontWeight=WEIGHTS[state.penWeight];
+    b.style.transform='skewX('+state.slant+'deg)';
+    if(!light)b.style.mixBlendMode='multiply';
+    if(state.inkTexture)b.style.filter='url(#inkRough)';
+    renderInk(b, text||' ');
+    return b;
+  };
+  const scale=g.w/9.5; // scale text to envelope size (relative to #10)
+  const fsBig=Math.max(15,24*scale), fsSmall=Math.max(11,16*scale);
+  page.appendChild(mkBlock(state.returnAddr,{fs:fsSmall,outline:true,pos:{top:(g.h*PX*0.07)+'px',left:(g.w*PX*0.06)+'px'}}));
+  const rec=mkBlock(state.recipient,{fs:fsBig,outline:true,pos:{top:(g.h*PX*0.5)+'px',left:'0',width:'100%',textAlign:'center'}});
+  rec.style.textAlign='center'; page.appendChild(rec);
+
+  if(!isBare()){
+    const stamp=document.createElement('div'); stamp.className='stamp';
+    const inner=document.createElement('div'); inner.className='stamp-inner';
+    inner.style.fontSize=(g.w*PX*0.06)+'px'; inner.textContent=state.stamp;
+    stamp.appendChild(inner); page.appendChild(stamp);
+    const pm=document.createElement('div'); pm.className='postmark';
+    const d=new Date();
+    const span=document.createElement('span');
+    span.innerHTML='★<br>'+(d.getMonth()+1)+'/'+d.getDate()+'<br>★';
+    span.style.fontSize=(g.w*PX*0.012)+'px';
+    pm.appendChild(span); page.appendChild(pm);
+  }
+}
+
+/* ---------------- Zoom / fit ---------------- */
+function fitZoom(){
+  const scaler=document.getElementById('scaler');
+  const stage=document.getElementById('sheet-wrap-outer');
+  const wrap=document.getElementById('sheet-wrap');
+  const first=scaler.querySelector('.paper');
+  if(!first)return;
+  scaler.style.transform='none';
+  const pw=first.offsetWidth, ph=first.offsetHeight;               // fit a single page…
+  const natW=scaler.scrollWidth||pw, natH=scaler.scrollHeight;     // …but size the wrapper to all pages so they scroll
+  const availW=stage.clientWidth-40, availH=stage.clientHeight-40;
+  let fit=Math.min(availW/pw, availH/ph);
+  fit=Math.min(fit,2.4);
+  const z=fit*state.zoom;
+  scaler.style.transform=`scale(${z})`;
+  wrap.style.width=(natW*z)+'px';
+  wrap.style.height=(natH*z)+'px';
+  document.getElementById('zval').textContent=Math.abs(state.zoom-1)<0.01?'Fit':Math.round(z*100)+'%';
+}
+
+/* ---------------- Ruler ---------------- */
+function updateRuler(){
+  const r=document.getElementById('ruler');
+  r.classList.toggle('hidden',!state.ruler);
+  if(!state.ruler)return;
+  const scaler=document.getElementById('scaler');
+  const first=scaler.querySelector('.paper');
+  if(!first)return;
+  const z=(scaler.style.transform.match(/scale\(([-\d.]+)\)/)||[])[1]||1;
+  const inchPx=PX*z;
+  const {w}=state.mode==='envelope'&&!isBare()?envGeo():paperGeo();
+  let html='';
+  for(let i=0;i<=Math.ceil(w);i++){html+=`<span style="position:absolute;left:${i*inchPx}px;bottom:0;border-left:1px solid currentColor;height:${i%1===0?12:7}px;padding-left:3px;font-size:9px">${i}"</span>`;}
+  r.innerHTML=`<div style="position:absolute;left:50%;transform:translateX(${-(w*inchPx)/2}px);height:22px;width:${w*inchPx}px;border-bottom:1px solid currentColor">${html}</div>`;
+}
+
+/* ---------------- Master render ---------------- */
+let renderPending=false;
+function render(){
+  applyInkFilter();
+  injectPageSize(); // keep @page in sync so direct Cmd/Ctrl+P prints true-size too
+  if(state.mode==='letter')renderLetter(); else renderEnvelope();
+  requestAnimationFrame(()=>{fitZoom();updateRuler();});
+  updateBadge();
+  updateCounts();
+  save();
+}
+function scheduleRender(){
+  if(renderPending)return; renderPending=true;
+  requestAnimationFrame(()=>{renderPending=false;render();});
+}
+function applyInkFilter(){
+  const t=INK_TYPES[state.inkType];
+  const disp=t.disp*(0.6+state.neatness*0.9);
+  document.getElementById('inkDisp').setAttribute('scale', state.inkTexture?disp:0);
+  document.getElementById('inkBlur').setAttribute('stdDeviation', state.inkTexture?t.blur:0);
+}
+function updateBadge(){
+  const g=state.mode==='envelope'&&!isBare()?envGeo():paperGeo();
+  const nm=state.mode==='envelope'&&!isBare()?envGeo().name:(SIZES[state.size].name);
+  document.getElementById('badge').textContent=`${nm} · ${round(g.w)} × ${round(g.h)} in`;
+}
+function round(n){return Math.round(n*100)/100;}
+function updateCounts(){
+  const words=(state.text.trim().match(/\S+/g)||[]).length;
+  const lines=state.text.split('\n').length;
+  document.getElementById('wordCount').textContent=words+' word'+(words===1?'':'s');
+  document.getElementById('lineCount').textContent=lines+' line'+(lines===1?'':'s');
+}
+
+/* ---------------- UI build ---------------- */
+function buildUI(){
+  // size chips
+  const sc=document.getElementById('sizeChips');
+  Object.entries(SIZES).forEach(([k,v])=>{
+    const b=document.createElement('button'); b.className='chip'; b.dataset.size=k; b.textContent=v.name;
+    b.onclick=()=>{state.size=k; state.orient=SIZES[k].o; syncActive(); scheduleRender();};
+    sc.appendChild(b);
+  });
+  // paper swatches
+  const psw=document.getElementById('paperSw');
+  Object.entries(PAPERS).forEach(([k,v])=>{
+    const s=document.createElement('button'); s.className='sw'; s.dataset.paper=k; s.style.background=v.col; s.title=v.name;
+    s.onclick=()=>{state.paper=k; if(v.dark&&state.ink!=='white'){state.ink='white';} else if(!v.dark&&state.ink==='white'){state.ink='blueblack';} syncActive(); scheduleRender();};
+    psw.appendChild(s);
+  });
+  // ink swatches
+  const isw=document.getElementById('inkSw');
+  Object.entries(INKS).forEach(([k,v])=>{
+    const s=document.createElement('button'); s.className='sw'; s.dataset.ink=k; s.style.background=v.sw; s.title=v.name;
+    if(v.light)s.style.boxShadow='0 0 0 1px var(--line),inset 0 0 0 1px #ddd';
+    s.onclick=()=>{state.ink=k; syncActive(); scheduleRender();};
+    isw.appendChild(s);
+  });
+  // ink type chips
+  const itc=document.getElementById('inkTypeChips');
+  Object.entries(INK_TYPES).forEach(([k,v])=>{
+    const b=document.createElement('button'); b.className='chip'; b.dataset.inktype=k; b.textContent=v.name;
+    b.onclick=()=>{state.inkType=k; syncActive(); scheduleRender();};
+    itc.appendChild(b);
+  });
+  // fonts
+  const fp=document.getElementById('fontPicker');
+  const groups={};
+  Object.entries(FONTS).forEach(([k,v])=>{(groups[v.group]=groups[v.group]||[]).push([k,v]);});
+  ['Casual','Neat','Cursive'].forEach(gr=>{
+    const gl=document.createElement('div'); gl.className='fontgroup'; gl.textContent=gr; fp.appendChild(gl);
+    const grid=document.createElement('div'); grid.className='fonts';
+    groups[gr].forEach(([k,v])=>{
+      const b=document.createElement('button'); b.className='fontcard'; b.dataset.font=k;
+      b.innerHTML=`<div class="fc-name"><span>${v.name}</span></div><div class="fc-prev" style="font-family:${v.css}">Dear friend</div>`;
+      b.onclick=()=>{state.font=k; syncActive(); scheduleRender();};
+      grid.appendChild(b);
+    });
+    fp.appendChild(grid);
+  });
+  // generic chip groups
+  bindChipGroup('orientChips','orient','orient');
+  bindChipGroup('penWeightChips','weight','penWeight');
+  bindChipGroup('guideChips','guide','guides');
+  bindChipGroup('marginChips','margin','margins');
+  bindChipGroup('stampChips','stamp','stamp');
+  // sliders
+  bindRange('neatRange','neatness',v=>v/100, ()=>{const n=state.neatness;document.getElementById('neatVal').textContent=n<0.25?'Tidy':n<0.55?'Balanced':n<0.8?'Relaxed':'Scrawl';});
+  bindRange('sizeRange','letterSize',v=>v/100, ()=>document.getElementById('sizeVal').textContent=state.letterSize.toFixed(1)+'×');
+  bindRange('lhRange','lineHeight',v=>v/100, ()=>document.getElementById('lhVal').textContent=state.lineHeight.toFixed(1)+'×');
+  bindRange('slantRange','slant',v=>+v, ()=>document.getElementById('slantVal').textContent=state.slant+'°');
+  // switches
+  bindSwitch('marginSwitch','marginRule');
+  bindSwitch('exportGuideSwitch','guidesInExport');
+  bindSwitch('texSwitch','inkTexture');
+  bindSwitch('rulerSwitch','ruler',()=>updateRuler());
+  bindSwitch('envGuideSwitch','envGuides');
+  // custom size
+  document.getElementById('customW').oninput=e=>{state.customW=+e.target.value;scheduleRender();};
+  document.getElementById('customH').oninput=e=>{state.customH=+e.target.value;scheduleRender();};
+}
+function bindChipGroup(id,attr,key){
+  document.getElementById(id).querySelectorAll('button').forEach(b=>{
+    b.onclick=()=>{state[key]=b.dataset[attr]; syncActive(); scheduleRender();};
+  });
+}
+function bindRange(id,key,fn,after){
+  const el=document.getElementById(id);
+  el.oninput=()=>{state[key]=fn(+el.value); if(after)after(); scheduleRender();};
+}
+function bindSwitch(id,key,after){
+  const el=document.getElementById(id);
+  el.onclick=()=>{state[key]=!state[key]; el.classList.toggle('on',state[key]); if(after)after(); scheduleRender();};
+}
+
+/* ---------------- Sync active states ---------------- */
+function syncActive(){
+  const setOn=(sel,attr,val)=>document.querySelectorAll(sel).forEach(e=>e.classList.toggle('on',e.dataset[attr]===val));
+  setOn('#sizeChips .chip','size',state.size);
+  setOn('#paperSw .sw','paper',state.paper);
+  setOn('#inkSw .sw','ink',state.ink);
+  setOn('#inkTypeChips .chip','inktype',state.inkType);
+  setOn('#orientChips .chip','orient',state.orient);
+  setOn('#penWeightChips .chip','weight',state.penWeight);
+  setOn('#guideChips .chip','guide',state.guides);
+  setOn('#marginChips .chip','margin',state.margins);
+  setOn('#stampChips .chip','stamp',state.stamp);
+  setOn('#fontPicker .fontcard','font',state.font);
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===state.mode));
+  document.getElementById('customSizeCtl').style.display=state.size==='custom'?'':'none';
+  document.getElementById('marginSwitch').classList.toggle('on',state.marginRule);
+  document.getElementById('exportGuideSwitch').classList.toggle('on',state.guidesInExport);
+  document.getElementById('texSwitch').classList.toggle('on',state.inkTexture);
+  document.getElementById('rulerSwitch').classList.toggle('on',state.ruler);
+  document.getElementById('envGuideSwitch').classList.toggle('on',state.envGuides);
+  // sliders
+  document.getElementById('neatRange').value=Math.round(state.neatness*100);
+  document.getElementById('sizeRange').value=Math.round(state.letterSize*100);
+  document.getElementById('lhRange').value=Math.round(state.lineHeight*100);
+  document.getElementById('slantRange').value=state.slant;
+  document.getElementById('neatVal').textContent=state.neatness<0.25?'Tidy':state.neatness<0.55?'Balanced':state.neatness<0.8?'Relaxed':'Scrawl';
+  document.getElementById('sizeVal').textContent=state.letterSize.toFixed(1)+'×';
+  document.getElementById('lhVal').textContent=state.lineHeight.toFixed(1)+'×';
+  document.getElementById('slantVal').textContent=state.slant+'°';
+  // editors
+  document.getElementById('letterEditor').classList.toggle('hidden',state.mode!=='letter');
+  document.getElementById('envEditor').classList.toggle('hidden',state.mode!=='envelope');
+}
+
+/* ---------------- Top bar & inputs ---------------- */
+function wireTopbar(){
+  document.querySelectorAll('#modeSeg button').forEach(b=>{
+    b.onclick=()=>{state.mode=b.dataset.mode; state.zoom=1; syncActive(); scheduleRender();};
+  });
+  document.getElementById('scriptBox').addEventListener('input',e=>{state.text=e.target.value; updateCounts(); scheduleRender();});
+  document.getElementById('returnBox').addEventListener('input',e=>{state.returnAddr=e.target.value; scheduleRender();});
+  document.getElementById('recipBox').addEventListener('input',e=>{state.recipient=e.target.value; scheduleRender();});
+  document.getElementById('shuffleBtn').onclick=shuffle;
+  document.getElementById('printBtn').onclick=doPrint;
+  document.getElementById('pngBtn').onclick=exportPNG;
+  document.getElementById('pdfBtn').onclick=exportPDF;
+  document.getElementById('shareBtn').onclick=share;
+  // print popover
+  const pop=document.getElementById('printPop');
+  document.getElementById('printBtn').addEventListener('mouseenter',()=>pop.classList.remove('hidden'));
+  document.getElementById('printBtn').parentElement.addEventListener('mouseleave',()=>pop.classList.add('hidden'));
+  // zoom
+  document.getElementById('zoomIn').onclick=()=>{state.zoom=Math.min(3,state.zoom+0.15);fitZoom();updateRuler();};
+  document.getElementById('zoomOut').onclick=()=>{state.zoom=Math.max(0.3,state.zoom-0.15);fitZoom();updateRuler();};
+  document.getElementById('zoomReset').onclick=()=>{state.zoom=1;fitZoom();updateRuler();};
+  // advanced
+  document.getElementById('advHead').onclick=function(){this.classList.toggle('open');document.getElementById('advBody').classList.toggle('hidden');};
+  document.getElementById('resetBtn').onclick=()=>{if(confirm('Reset all settings and text to defaults?')){state={...DEFAULT}; fillInputs(); syncActive(); scheduleRender();}};
+  // mobile
+  document.getElementById('mSettings').onclick=()=>document.getElementById('settings').classList.toggle('open-sheet');
+  document.getElementById('mEditor').onclick=()=>document.getElementById('editor').classList.toggle('collapsed');
+  // keyboard
+  document.addEventListener('keydown',e=>{
+    if(e.target.matches('textarea,input'))return;
+    if(e.key==='r'){shuffle();}
+    else if(e.key==='g'){const order=['lines','dots','grid','off'];state.guides=order[(order.indexOf(state.guides)+1)%4];syncActive();scheduleRender();}
+    else if(e.key==='Tab'){e.preventDefault();state.mode=state.mode==='letter'?'envelope':'letter';state.zoom=1;syncActive();scheduleRender();}
+  });
+  window.addEventListener('resize',()=>{fitZoom();updateRuler();});
+}
+function fillInputs(){
+  document.getElementById('scriptBox').value=state.text;
+  document.getElementById('returnBox').value=state.returnAddr;
+  document.getElementById('recipBox').value=state.recipient;
+  document.getElementById('customW').value=state.customW;
+  document.getElementById('customH').value=state.customH;
+}
+function shuffle(){
+  state.seed=Math.floor((state.seed*1103515245+12345)>>>0)%2000000+1;
+  document.getElementById('inkDisp').setAttribute('seed',(state.seed%40));
+  scheduleRender();
+  toast('Fresh hand ✍');
+}
+
+/* ---------------- Export ---------------- */
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t.__t);t.__t=setTimeout(()=>t.classList.remove('show'),1800);}
+function injectPageSize(){
+  const g=state.mode==='envelope'&&!isBare()?envGeo():paperGeo();
+  let s=document.getElementById('printStyle');
+  if(!s){s=document.createElement('style');s.id='printStyle';document.head.appendChild(s);}
+  s.textContent=`@page{size:${round(g.w)}in ${round(g.h)}in;margin:0}`;
+}
+function withExportGuides(fn){
+  // optionally hide guides for a clean export
+  const scaler=document.getElementById('scaler');
+  const hidden=[];
+  if(!state.guidesInExport){scaler.querySelectorAll('.layer-guides').forEach(g=>{hidden.push([g,g.style.display]);g.style.display='none';});}
+  const restore=()=>hidden.forEach(([g,d])=>g.style.display=d);
+  return Promise.resolve(fn()).finally(restore);
+}
+function doPrint(){injectPageSize();document.getElementById('printPop').classList.add('hidden');
+  withExportGuides(()=>new Promise(res=>{setTimeout(()=>{window.print();res();},60);}));}
+
+async function loadLib(url){const m=await import(url);return m;}
+async function exportPNG(){
+  toast('Rendering PNG…');
+  try{
+    await document.fonts.ready;
+    const {toPng}=await loadLib('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/+esm');
+    const page=document.querySelector('#scaler .paper');
+    await withExportGuides(async()=>{
+      const url=await toPng(page,{pixelRatio:3,cacheBust:true,backgroundColor:PAPERS[state.paper].col});
+      download(url,'letter.png');
+    });
+    toast('Saved letter.png');
+  }catch(e){console.error(e);toast('PNG export failed (needs internet)');}
+}
+async function exportPDF(){
+  toast('Building PDF…');
+  try{
+    await document.fonts.ready;
+    const {toPng}=await loadLib('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/+esm');
+    const jsPDFmod=await loadLib('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm');
+    const jsPDF=jsPDFmod.jsPDF||jsPDFmod.default;
+    const pages=[...document.querySelectorAll('#scaler .paper')];
+    const g=state.mode==='envelope'&&!isBare()?envGeo():paperGeo();
+    const pdf=new jsPDF({unit:'in',format:[g.w,g.h],orientation:g.w>g.h?'landscape':'portrait'});
+    await withExportGuides(async()=>{
+      for(let i=0;i<pages.length;i++){
+        const url=await toPng(pages[i],{pixelRatio:3,cacheBust:true,backgroundColor:PAPERS[state.paper].col});
+        if(i>0)pdf.addPage([g.w,g.h],g.w>g.h?'landscape':'portrait');
+        pdf.addImage(url,'PNG',0,0,g.w,g.h);
+      }
+    });
+    pdf.save('letter.pdf');
+    toast('Saved letter.pdf');
+  }catch(e){console.error(e);toast('PDF export failed (needs internet)');}
+}
+function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click();}
+function share(){
+  try{
+    const payload=btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    const url=location.origin+location.pathname+'#s='+payload;
+    location.hash='s='+payload;
+    navigator.clipboard?.writeText(url).then(()=>toast('Share link copied 🔗'),()=>toast('Link in address bar'));
+  }catch(e){toast('Could not create link');}
+}
+
+/* ---------------- Init ---------------- */
+function init(){
+  buildUI();
+  wireTopbar();
+  fillInputs();
+  syncActive();
+  document.fonts.ready.then(render);
+  render();
+}
+init();
+</script>
+</body>
+</html>
